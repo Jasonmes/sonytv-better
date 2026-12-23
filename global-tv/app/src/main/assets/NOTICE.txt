@@ -1,0 +1,23 @@
+Global TV / 全球电视 — local Sony Android TV adaptation, 2026-11-26.
+Derived from OpenTVPlayer 1.5.3 by a270443177:
+https://github.com/a270443177/OpenTVPlayer
+Upstream commit c5bc84298b328dac9f29367f13a796ed7d22cbfb, Apache License 2.0 (see LICENSE).
+Modified files and new features are identified in DEVELOPMENT.md and the source history.
+No claim of endorsement by Sony, upstream projects or broadcasters.
+
+AndroidX Media3 / ExoPlayer and other AndroidX libraries: Apache License 2.0.
+Kotlin and kotlinx.coroutines: Apache License 2.0.
+
+Bundled IPTV-org catalog and metadata: Unlicense.
+https://github.com/iptv-org/iptv
+https://github.com/iptv-org/database
+https://github.com/iptv-org/api
+
+Free-TV is configured only as a public runtime playlist URL. Its playlist and
+scripts are not bundled or redistributed in this repository/APK. The inspected
+upstream revision had no explicit license file. No relicensing is implied.
+https://github.com/Free-TV/IPTV
+
+Channel names, logos, programs and streams remain the property of their owners.
+Catalog inclusion is not a grant of broadcast rights. The player does not defeat
+DRM, account requirements, geoblocks or broadcaster access controls.

@@ -1,0 +1,108 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: 构建 APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 配置 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 赋予 gradlew 可执行权限
+        run: chmod +x ./gradlew
+
+      - name: 恢复签名密钥库
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > opentv-release.jks
+            {
+              echo "storeFile=opentv-release.jks"
+              echo "storePassword=${KEYSTORE_PASSWORD}"
+              echo "keyAlias=${KEY_ALIAS}"
+              echo "keyPassword=${KEY_PASSWORD}"
+            } > keystore.properties
+            echo "::notice::签名密钥库已就绪，本次构建将产出【已签名】APK"
+          else
+            echo "::warning::未配置签名 Secrets，本次构建产出【未签名】APK"
+          fi
+
+      - name: 判定签名状态
+        id: sign
+        run: |
+          if [ -f keystore.properties ]; then
+            echo "signed=signed" >> $GITHUB_OUTPUT
+          else
+            echo "signed=unsigned" >> $GITHUB_OUTPUT
+          fi
+
+      - name: 执行构建
+        run: ./gradlew assembleDebug assembleRelease --stacktrace
+
+      - name: 校验签名
+        if: steps.sign.outputs.signed == 'signed'
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          for f in app/build/outputs/apk/release/*.apk; do
+            echo "--- $(basename "$f") ---"
+            "$APKSIGNER" verify --print-certs "$f" | head -3
+          done
+
+      - name: 输出构建信息
+        run: |
+          {
+            echo "### 构建产物（多架构 · ${{ steps.sign.outputs.signed }}）"
+            echo ""
+            echo "| 文件 | 大小 |"
+            echo "|---|---|"
+            for f in app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk; do
+              [ -e "$f" ] || continue
+              echo "| $(basename "$f") | $(du -h "$f" | cut -f1) |"
+            done
+          } >> $GITHUB_STEP_SUMMARY
+
+      - name: 上传 Debug APK
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OpenTV-debug-apks
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: 上传 Release APK（多架构）
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OpenTV-release-apks-${{ steps.sign.outputs.signed }}
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+          retention-days: 30
