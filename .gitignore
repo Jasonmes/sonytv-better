@@ -55,3 +55,10 @@ venv/
 .pytest_cache/
 .coverage
 .DS_Store
+
+# Only the encrypted signing archive belongs in Git.
+*.passphrase
+*.tar
+*.tar.gpg
+/signing/*
+!/signing/sonytv-signing.tar.gpg

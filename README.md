@@ -59,3 +59,21 @@ scripts/optimize.sh --dry-run
 设备快照、操作日志、备份、签名密钥、代理配置和 APK 均已排除在版本控制之外。代理转换脚本只在本机处理配置，使用前核对来源路径、网关和局域网网段。
 
 播放器基于 [OpenTVPlayer](https://github.com/a270443177/OpenTVPlayer) 改造，保留 [Apache-2.0 许可证](global-tv/LICENSE) 和 [来源声明](global-tv/NOTICE)。内置 IPTV-org 目录已过滤带鉴权参数的地址。要更新随包目录，将公开的 `index.m3u`、`channels.json`、`feeds.json` 放入 `artifacts/iptv-seed/` 后运行 `python3 scripts/build_iptv_seed.py`。频道可用性取决于来源和网络，请仅使用有权观看的内容。
+
+## 恢复原应用签名
+
+[加密签名备份](signing/sonytv-signing.tar.gpg) 由 GnuPG 加密，包含两个应用的签名证书和私钥。解密口令单独保管。仅密钥持有人需要执行下面的操作，在仓库外新建目录并按提示输入口令。
+
+```sh
+(
+  set -eu
+  umask 077
+  dir="$(mktemp -d ../sonytv-signing.XXXXXXXX)"
+  git show HEAD:signing/sonytv-signing.tar.gpg | gpg --output "$dir/keys.tar" --decrypt
+  tar -xf "$dir/keys.tar" -C "$dir"
+  rm "$dir/keys.tar"
+  printf '签名目录为 %s\n' "$(cd "$dir" && pwd)"
+)
+```
+
+将上述目录的绝对路径设为 `SONYTV_SIGNING_DIR` 即可使用原签名构建。不要提交解密后的文件或口令。
